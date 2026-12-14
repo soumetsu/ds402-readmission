@@ -4,8 +4,7 @@ For our DS 402 project, we asked whether the main reason for a hospital stay was
 
 We also compared class-weighted logistic regression and a decision tree. The Amazon SageMaker Clarify paper inspired us to look at who the models missed and which inputs they relied on. We did both checks locally in Python.
 
-## What we found
-
+## Findings
 The cohort included 69,973 patients, with 6,277 recorded early readmissions (8.97%). We used 55,977 patients for development and held out 13,996 for the final test. For the separate diagnosis analysis, we used the 55,968 development patients with a recorded primary diagnosis. Adding primary diagnosis group to the adjusted model improved its fit (likelihood-ratio χ²(8) = 63.86, p = 8.11 × 10⁻¹¹).
 
 | Model | Test average precision | Precision | Recall | F1 |
@@ -16,10 +15,9 @@ The cohort included 69,973 patients, with 6,277 recorded early readmissions (8.9
 Both models exceeded the constant-score average precision of 0.0907. At the saved cutoffs, the tree caught 138 more early returns than logistic regression and produced 1,446 more false alarms. Both models missed a larger share of returns for patients aged 50–59 than for those aged 80–89. Shuffling prior inpatient visits lowered average precision the most for both models, followed by length of stay. The diagnosis estimates, group counts, and permutation results are in the [saved tables and figures](report_outputs/).
 
 ## Local setup
+Python 3.14.10 was used. Using the terminal (best through vs code), run these commands from the repository root. 
 
-We used Python 3.14.10. Run the commands for your terminal from the repository root.
-
-### Linux (Bash)
+### Linux (this is for my pc, use the windows one) 
 
 ```bash
 python -m venv .venv
