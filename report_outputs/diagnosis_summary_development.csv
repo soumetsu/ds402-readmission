@@ -1,0 +1,11 @@
+diagnosis_group,patients,early_readmissions,percent_early_readmitted
+Circulatory,17122,1672,9.7652
+Diabetes,4585,404,8.8113
+Digestive,5233,421,8.0451
+Genitourinary,2735,255,9.3236
+Injury,3752,413,11.0075
+Musculoskeletal,3261,265,8.1263
+Neoplasms,2001,175,8.7456
+Other,9693,846,8.7279
+Respiratory,7586,555,7.3161
+Unknown,9,2,22.2222

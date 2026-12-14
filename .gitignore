@@ -1,0 +1,17 @@
+/.venv/
+/data/
+/results/
+/report_outputs/group_error_audit_reserved_test.csv
+/report_outputs/recreated_figures/
+__pycache__/
+.ipynb_checkpoints/
+.env
+.env.*
+*.joblib
+*.pkl
+*.pickle
+*.docx
+*.pptx
+*.zip
+console_log.txt
+ds402_conversation_export.json

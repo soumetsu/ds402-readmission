@@ -1,0 +1,42 @@
+{
+  "data": "data/diabetic_data.csv",
+  "manifest": "data/split_manifest.csv",
+  "partition_used_for_selection": "development",
+  "patients": 55977,
+  "positive_prevalence": 0.08946531611197456,
+  "predictors": [
+    "age",
+    "diagnosis_group",
+    "number_inpatient",
+    "time_in_hospital",
+    "num_procedures"
+  ],
+  "folds": 5,
+  "seed": 402,
+  "model_selection": "maximum mean cross-validation average precision",
+  "threshold_selection": "maximum pooled out-of-fold F1, highest cutoff on ties",
+  "threshold_rule": "flag when score >= cutoff",
+  "class_weight": "balanced",
+  "models": {
+    "logistic_regression": {
+      "parameters": {
+        "model__alpha": 10.0
+      },
+      "cutoff": 0.517930987497849
+    },
+    "decision_tree": {
+      "parameters": {
+        "model__max_depth": 8,
+        "model__min_samples_leaf": 200
+      },
+      "cutoff": 0.4994096494150374
+    }
+  },
+  "python": "3.14.10",
+  "dependencies": {
+    "scikit-learn": "1.10.0",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1"
+  }
+}

@@ -1,0 +1,9 @@
+measure,value
+raw_encounters,101766
+patients_selected_by_minimum_encounter_id,71518
+death_or_hospice_exclusions,1545
+included_patients,69973
+early_readmissions,6277
+early_readmission_percent,8.9706
+development_patients,55977
+reserved_test_patients,13996
