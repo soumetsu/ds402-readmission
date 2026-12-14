@@ -1,4 +1,4 @@
-"""Summarize reserved test errors across age, race, and gender."""
+"""Count missed readmissions by age, race, and gender on the reserved test."""
 
 import json
 from pathlib import Path
@@ -19,48 +19,54 @@ def main():
     overall = pd.read_csv(OUTPUT / "model_comparison_reserved_test.csv").set_index("model")
     if len(predictions) != overall.loc["constant_score", "patients"]:
         raise ValueError("Prediction count differs from the reserved test summary.")
+    if not predictions["early_readmission"].isin([0, 1]).all():
+        raise ValueError("Readmission outcomes must be 0 or 1.")
 
     rows = []
     for name, config in settings["models"].items():
         flag_field = f"{name}_flag"
-        if not predictions[flag_field].isin([0, 1]).all() or not predictions["early_readmission"].isin([0, 1]).all():
-            raise ValueError("Predictions and outcomes must use binary labels.")
+        if not predictions[flag_field].isin([0, 1]).all():
+            raise ValueError(f"Prediction flags for {name} must be 0 or 1.")
         for field in GROUP_FIELDS:
             labels = predictions[field].str.strip().replace({"?": "Unknown", "": "Unknown"})
             counts_by_group = []
             for group, patients in predictions.groupby(labels, sort=True):
-                target = patients["early_readmission"].eq(1)
-                flag = patients[flag_field].eq(1)
-                n = len(patients)
-                positives = int(target.sum())
-                misses = int((target & ~flag).sum())
-                hits = positives - misses
-                false_alarms = int((~target & flag).sum())
-                true_negatives = n - positives - false_alarms
+                readmitted = patients["early_readmission"].eq(1)
+                flagged = patients[flag_field].eq(1)
+                group_size = len(patients)
+                early_returns = int(readmitted.sum())
+                missed_returns = int((readmitted & ~flagged).sum())
+                false_alarms = int((~readmitted & flagged).sum())
                 counts = {
-                    "true_positive": hits,
-                    "false_negative": misses,
+                    "true_positive": early_returns - missed_returns,
+                    "false_negative": missed_returns,
                     "false_positive": false_alarms,
-                    "true_negative": true_negatives,
+                    "true_negative": group_size - early_returns - false_alarms,
                 }
                 counts_by_group.append(counts)
-                low, high = proportion_confint(misses, positives, method="wilson") if positives else (None, None)
+
+                # A missed-return rate needs at least one recorded early return.
+                miss_rate = lower = upper = None
+                if early_returns:
+                    miss_rate = missed_returns / early_returns
+                    lower, upper = proportion_confint(missed_returns, early_returns, method="wilson")
+
                 rows.append({
                     "partition": "reserved_test",
                     "model": name,
                     "cutoff": config["cutoff"],
                     "attribute": field,
                     "group": group,
-                    "patients": n,
-                    "early_readmissions": positives,
-                    "observed_readmission_rate": positives / n,
-                    "flagged": int(flag.sum()),
-                    "flag_rate": float(flag.mean()),
+                    "patients": group_size,
+                    "early_readmissions": early_returns,
+                    "observed_readmission_rate": early_returns / group_size,
+                    "flagged": int(flagged.sum()),
+                    "flag_rate": float(flagged.mean()),
                     **counts,
-                    "false_negative_rate": misses / positives if positives else None,
-                    "fnr_ci_95_lower": low,
-                    "fnr_ci_95_upper": high,
-                    "fewer_than_20_positives": positives < MINIMUM_POSITIVES_FOR_COMPARISON,
+                    "false_negative_rate": miss_rate,
+                    "fnr_ci_95_lower": lower,
+                    "fnr_ci_95_upper": upper,
+                    "fewer_than_20_positives": early_returns < MINIMUM_POSITIVES_FOR_COMPARISON,
                 })
             for metric in ("true_positive", "false_negative", "false_positive", "true_negative"):
                 if sum(count[metric] for count in counts_by_group) != overall.loc[name, metric]:

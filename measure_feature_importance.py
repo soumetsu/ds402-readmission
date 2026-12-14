@@ -1,4 +1,4 @@
-"""Measure how the fixed classifiers rely on each original predictor."""
+"""Shuffle each predictor and measure how much test average precision drops."""
 
 from math import isclose
 
@@ -16,27 +16,38 @@ REPEATS = 20
 def main():
     config, partitions = load_saved_cohort()
     models = fit_saved_models(config, partitions["development"])
-    features, target = prediction_data(partitions["reserved_test"])
-    final_results = pd.read_csv(OUTPUT / "model_comparison_reserved_test.csv").set_index("model")
+    test_features, test_outcomes = prediction_data(partitions["reserved_test"])
+    metrics_path = OUTPUT / "model_comparison_reserved_test.csv"
+    saved_average_precision = pd.read_csv(metrics_path, index_col="model")["average_precision"]
+
     rows = []
     for name, model in models.items():
-        baseline = average_precision_score(target, model.predict_proba(features)[:, 1])
-        if not isclose(baseline, final_results.loc[name, "average_precision"], abs_tol=1e-10):
+        test_scores = model.predict_proba(test_features)[:, 1]
+        original_ap = average_precision_score(test_outcomes, test_scores)
+        if not isclose(original_ap, saved_average_precision[name], abs_tol=1e-10):
             raise ValueError(f"{name} does not reproduce the saved reserved-test average precision.")
+
         print(f"Measuring permutation importance for {name}...", flush=True)
+        # Shuffle the inputs before preprocessing so each result covers one original column.
         importance = permutation_importance(
-            model, features, target, scoring="average_precision",
-            n_repeats=REPEATS, random_state=SEED,
+            model,
+            test_features,
+            test_outcomes,
+            scoring="average_precision",
+            n_repeats=REPEATS,
+            random_state=SEED,
         )
         for feature, mean_drop, std_drop in zip(
-            features.columns, importance.importances_mean, importance.importances_std,
+            test_features.columns,
+            importance.importances_mean,
+            importance.importances_std,
         ):
             rows.append({
                 "partition": "reserved_test",
                 "model": name,
                 "feature": feature,
-                "patients": len(target),
-                "unshuffled_average_precision": baseline,
+                "patients": len(test_outcomes),
+                "unshuffled_average_precision": original_ap,
                 "mean_average_precision_drop": mean_drop,
                 "std_average_precision_drop": std_drop,
                 "repeats": REPEATS,

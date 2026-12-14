@@ -1,21 +1,25 @@
-# DS 402 hospital readmission analysis
+# 30-day hospital readmission among patients with diabetes
 
-This project compares class-weighted logistic regression and a decision tree for recorded 30-day inpatient readmission among patients with diabetes. It also tests for an adjusted association with primary diagnosis, compares missed readmissions across groups, and measures each classifier's reliance on the recorded predictors.
+For our DS 402 project, we asked whether the main reason for a hospital stay was related to a patient's odds of returning within 30 days. We used the UCI Diabetes 130-US Hospitals dataset and kept one encounter per patient. Everyone in the cohort had diabetes documented at that encounter. The recorded return could be for any reason.
 
-## Completed results
+We also compared class-weighted logistic regression and a decision tree. The Amazon SageMaker Clarify paper inspired us to look at who the models missed and which inputs they relied on. We did both checks locally in Python.
 
-The cohort has 69,973 patients and 6,277 recorded early readmissions. The saved split contains 55,977 development and 13,996 reserved test patients. The adjusted analysis used 55,968 development patients with known primary diagnoses. Its likelihood-ratio test for the diagnosis terms gave χ²(8) = 63.86, p = 8.11 × 10⁻¹¹.
+## What we found
 
-| Model | Reserved test average precision | Precision | Recall | F1 |
+The cohort included 69,973 patients, with 6,277 recorded early readmissions (8.97%). We used 55,977 patients for development and held out 13,996 for the final test. For the separate diagnosis analysis, we used the 55,968 development patients with a recorded primary diagnosis. Adding primary diagnosis group to the adjusted model improved its fit (likelihood-ratio χ²(8) = 63.86, p = 8.11 × 10⁻¹¹).
+
+| Model | Test average precision | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: | ---: |
 | Logistic regression | 0.1424 | 13.1% | 44.9% | 0.2031 |
 | Decision tree | 0.1315 | 11.9% | 55.8% | 0.1967 |
 
-The constant-score AP baseline was 0.0907. Prior inpatient visits led permutation importance for both models, followed by length of stay. The tables in [report_outputs](report_outputs/) include development results, reserved test results, diagnosis estimates, and group and feature summaries.
+Both models exceeded the constant-score average precision of 0.0907. At the saved cutoffs, the tree caught 138 more early returns than logistic regression and produced 1,446 more false alarms. Both models missed a larger share of returns for patients aged 50–59 than for those aged 80–89. Shuffling prior inpatient visits lowered average precision the most for both models, followed by length of stay. The diagnosis estimates, group counts, and permutation results are in the [saved tables and figures](report_outputs/).
 
 ## Local setup
 
-Use Python 3.14.10 with the supplied dependency versions. Run the following from the repository root in Bash.
+We used Python 3.14.10. Run the commands for your terminal from the repository root.
+
+### Linux (Bash)
 
 ```bash
 python -m venv .venv
@@ -23,9 +27,22 @@ python -m venv .venv
 mkdir -p data
 ```
 
-Download `diabetic_data.csv` from the [UCI Diabetes 130-US Hospitals dataset](https://archive.ics.uci.edu/dataset/296/diabetes%2B130-us%2Bhospitals%2Bfor%2Byears%2B1999-2008) into `data/`. Obtain the team's saved `split_manifest.csv` through the team's private file sharing channel and place it in the same directory. Reproducing the published partition counts and metrics requires that manifest.
+### Windows (PowerShell)
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-analysis.txt
+New-Item -ItemType Directory -Force -Path data | Out-Null
+```
+
+Put these two files in `data/` before running the analysis.
+
+- `diabetic_data.csv` from the [UCI Diabetes 130-US Hospitals dataset](https://archive.ics.uci.edu/dataset/296/diabetes%2B130-us%2Bhospitals%2Bfor%2Byears%2B1999-2008).
+- `split_manifest.csv` from the team’s private file share. This file preserves the original patient assignments so you can reproduce the saved results.
 
 ## Reproduce the analysis
+
+### Linux (Bash)
 
 ```bash
 .venv/bin/python summarize_cohort.py
@@ -37,19 +54,41 @@ OPENBLAS_NUM_THREADS=1 .venv/bin/python evaluate_reserved_test.py
 OPENBLAS_NUM_THREADS=1 .venv/bin/python measure_feature_importance.py
 ```
 
-The reserved test step uses the saved development settings and cutoffs. Keep those choices fixed when reproducing the published results.
+### Windows (PowerShell)
+
+```powershell
+.\.venv\Scripts\python.exe summarize_cohort.py
+.\.venv\Scripts\python.exe summarize_diagnoses.py
+.\.venv\Scripts\python.exe fit_adjusted_diagnosis.py
+$env:OPENBLAS_NUM_THREADS = "1"
+.\.venv\Scripts\python.exe train_development_models.py
+.\.venv\Scripts\python.exe evaluate_reserved_test.py
+.\.venv\Scripts\python.exe audit_reserved_test_groups.py
+.\.venv\Scripts\python.exe measure_feature_importance.py
+```
+
+The PowerShell thread setting applies to the current terminal session.
+
+The training script selects the model settings and cutoffs using development patients. The test script reads those saved choices, refits on the full development partition, and scores the reserved patients. It writes the local prediction file that the group audit reads.
 
 ## Recreate report figures
+
+### Linux (Bash)
 
 ```bash
 .venv/bin/python -m pip install -c requirements-analysis.txt -r requirements-figures.txt
 .venv/bin/python plot_report_figures.py
 ```
 
-The figure script reads the bundled aggregate CSVs and writes copies of all five figures to `report_outputs/recreated_figures/`. You can run it using the bundled results before obtaining the original data and split manifest.
+### Windows (PowerShell)
 
-## Files shared
+```powershell
+.\.venv\Scripts\python.exe -m pip install -c requirements-analysis.txt -r requirements-figures.txt
+.\.venv\Scripts\python.exe plot_report_figures.py
+```
 
-This repository contains analysis and plotting code, dependency versions, selected aggregate tables, saved model settings, and five figures. The shared group audit omits groups with fewer than 10 total patients. Group counts in the shared table can therefore differ from the full audit totals. The figure script reads the full local audit when available and falls back to the shared table.
+The included CSVs are enough to rebuild all five figures. The script writes the PNGs to `report_outputs/recreated_figures/`.
 
-The source data, original split manifest, patient-level predictions, virtual environment, console log, presentation, and Word drafts stay local to the project. These files can be handled separately through the team's agreed channels.
+## Shared results
+
+The shared audit drops groups with fewer than 10 total patients, so its counts can differ from the full audit totals. The plotting script uses the full audit if you have run it locally and uses the shared table otherwise. Keep the source data, split manifest, and patient-level predictions in the ignored local directories.
